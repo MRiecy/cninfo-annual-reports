@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-
 """
 年度报告批量下载工具（巨潮资讯网）
 ==================================================
@@ -8,7 +7,7 @@
 作者：MRiecy
 用途：课程实验作业 - 仅限学术研究使用
 时间：2025年10月
-版本：v1.2（支持巨潮资讯网可查询的所有年报）
+版本：v1.3（支持巨潮资讯网可查询的所有年报）
 
 说明：
 - 本程序基于巨潮资讯网（www.cninfo.com.cn）公开API
@@ -18,7 +17,7 @@
 
 防伪声明：
 - 本程序为作者 MRiecy 原创作品
-- 已嵌入数字水印机制（PDF元数据 + 运行日志）
+- 已嵌入Git信息机制（Git Commit ID + Git Author + Git Message）
 - 未经授权不得冒用或声称拥有本代码著作权
 """
 
@@ -27,14 +26,11 @@ import os
 import time
 import re
 import csv
-import hashlib
 from multiprocessing import Pool, Manager
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+from git import Repo, InvalidGitRepositoryError
 
-# --- 防伪标识配置 ---
-_WATERMARK_ = "AUTHENTIC_CODE_2024_CI_REPORT"
-_WATERMARK_HASH_ = hashlib.sha256(_WATERMARK_.encode()).hexdigest()
 
 # --- 配置项 ---
 # 配置开关：是否启用PDF下载
@@ -207,13 +203,33 @@ def save_csv_files(output_dir, report_data, filtered_report_data):
     else:
         print("没有符合条件的年报信息可供保存为过滤结果。")
 
+def get_git_info():
+    try:
+        repo = Repo(os.path.dirname(__file__), search_parent_directories=True)
+        commit = repo.head.commit
+        return {
+            'commit': str(commit.hexsha[:7]),
+            'author': str(commit.author.name),
+            'message': str(commit.message).strip()
+        }
+    except (InvalidGitRepositoryError, ValueError):
+        return {'commit': 'unknown', 'author': 'Unknown', 'message': ''}
+
 # --- 主程序逻辑 ---
 def main():
-    # 校验代码完整性
-    if hashlib.sha256(_WATERMARK_.encode()).hexdigest() != _WATERMARK_HASH_:
-        print("❌ 代码完整性校验失败！程序终止")
-        return
-
+    git_info = get_git_info()   
+    print(f"🚀 年度报告爬虫启动")
+    print(f"👤 作者: {git_info['author']}")
+    print(f"🔖 Git 提交: {git_info['commit']}")
+    print(f"📄 本程序基于 MRiecy 的原创实验代码")
+    print("-" * 50)
+    
+    if git_info['commit'] == "unknown":
+        print("⚠️  警告：未检测到 Git 仓库，无法验证代码来源")
+    else:
+        print(f"✅ 可通过以下命令验证此版本：")
+        print(f"   git show {git_info['commit']}")
+        
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     
     with Manager() as manager:
@@ -262,7 +278,7 @@ def main():
         print(f"\n🎉 任务完成！共找到 {total_filtered_count.get()} 份符合条件的年报。")
         print(f"文件保存在文件夹: '{OUTPUT_DIR}'")
 
-        save_csv_files(OUTPUT_DIR, shared_report_data, shared_filtered_report_data)
+        # save_csv_files(OUTPUT_DIR, shared_report_data, shared_filtered_report_data)
 
 if __name__ == "__main__":
     main()      

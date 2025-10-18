@@ -7,7 +7,7 @@
 作者：MRiecy
 用途：课程实验作业 - 仅限学术研究使用
 时间：2025年10月
-版本：v1.3（支持巨潮资讯网可查询的所有年报）
+版本：v1.4（支持巨潮资讯网可查询的所有年报）
 
 说明：
 - 本程序基于巨潮资讯网（www.cninfo.com.cn）公开API
@@ -37,7 +37,7 @@ from git import Repo, InvalidGitRepositoryError
 ENABLE_PDF_DOWNLOAD = False # 默认不下载，只生成CSV日志
 
 # 输出文件夹
-OUTPUT_DIR = "2025年披露2024年年报文件"
+OUTPUT_DIR = "reports_2024_annual"
 
 # 巨潮年报查询 API
 API_URL = "http://www.cninfo.com.cn/new/hisAnnouncement/query"
@@ -96,8 +96,8 @@ def process_single_announcement(ann, report_data, filtered_report_data, output_d
         'PDF链接': f"http://static.cninfo.com.cn/{adjunct_url}"
     })
     
-    # 过滤掉非2025年披露的年报和标题中不包含“2024年年报”的年报
-    if not (1735689600000 <= announcement_time <= 1765823999000 and "2024年年度报告" in title):
+    # 过滤掉标题中不包含“2024年年报”的年报
+    if not ( "2024年年度报告" in title):
         return 0 # 不符合条件，不下载也不计数
     
     # 通过过滤器后，记录到过滤结果列表
@@ -109,7 +109,6 @@ def process_single_announcement(ann, report_data, filtered_report_data, output_d
         'PDF链接': f"http://static.cninfo.com.cn/{adjunct_url}"
     })
 
-    download_count = 0
     if enable_download:
         pdf_url = f"http://static.cninfo.com.cn/{adjunct_url}"
         sanitized_title = sanitize_filename(title)
@@ -204,31 +203,36 @@ def save_csv_files(output_dir, report_data, filtered_report_data):
         print("没有符合条件的年报信息可供保存为过滤结果。")
 
 def get_git_info():
+    """打印 Git 防伪水印信息（一行调用，自动处理异常）"""
     try:
         repo = Repo(os.path.dirname(__file__), search_parent_directories=True)
         commit = repo.head.commit
-        return {
-            'commit': str(commit.hexsha[:7]),
-            'author': str(commit.author.name),
-            'message': str(commit.message).strip()
-        }
-    except (InvalidGitRepositoryError, ValueError):
-        return {'commit': 'unknown', 'author': 'Unknown', 'message': ''}
+        commit_id = commit.hexsha[:7]
+        author = commit.author.name
+        print("\n")
+        print("=" * 50)
+        print("📈 上市公司年度报告批量下载工具")
+        print(f"👤 作者: {author}")
+        print(f"🔖 Git 提交: {commit_id}")
+        print("🎓 课程实验作业 - 仅限学术研究")
+        print("📄 本程序基于 MRiecy 的原创实验代码")
+        print("=" * 50)
+        print(f"✅ 可通过以下命令验证此版本：\n   git show {commit_id}\n")
+    except (InvalidGitRepositoryError, ValueError, Exception):
+        # 任何异常（包括未安装 gitpython）都降级处理
+        print("\n")
+        print("=" * 50)
+        print("📈 上市公司年度报告批量下载工具")
+        print("👤 作者: MRiecy")
+        print("🔖 Git 提交: unknown")
+        print("🎓 课程实验作业 - 仅限学术研究")
+        print("📄 本程序基于 MRiecy 的原创实验代码")
+        print("=" * 50)
+        print("⚠️  警告：未检测到 Git 仓库，无法验证代码来源\n")
 
 # --- 主程序逻辑 ---
 def main():
-    git_info = get_git_info()   
-    print(f"🚀 年度报告爬虫启动")
-    print(f"👤 作者: {git_info['author']}")
-    print(f"🔖 Git 提交: {git_info['commit']}")
-    print(f"📄 本程序基于 MRiecy 的原创实验代码")
-    print("-" * 50)
-    
-    if git_info['commit'] == "unknown":
-        print("⚠️  警告：未检测到 Git 仓库，无法验证代码来源")
-    else:
-        print(f"✅ 可通过以下命令验证此版本：")
-        print(f"   git show {git_info['commit']}")
+    get_git_info()
         
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     
@@ -262,7 +266,7 @@ def main():
         num_processes = os.cpu_count() or 4 # 至少4个进程
         print(f"启动 {num_processes} 个进程进行爬取...")
 
-        # total_pages = 100   # 测试用，实际使用时注释掉
+        # total_pages = 10   # 测试用，实际使用时注释掉
 
         pages_to_process_args = []
         # 动态生成要处理的页码范围
@@ -278,7 +282,7 @@ def main():
         print(f"\n🎉 任务完成！共找到 {total_filtered_count.get()} 份符合条件的年报。")
         print(f"文件保存在文件夹: '{OUTPUT_DIR}'")
 
-        # save_csv_files(OUTPUT_DIR, shared_report_data, shared_filtered_report_data)
+        save_csv_files(OUTPUT_DIR, shared_report_data, shared_filtered_report_data)
 
 if __name__ == "__main__":
     main()      
